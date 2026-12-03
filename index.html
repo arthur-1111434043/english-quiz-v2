@@ -145,7 +145,7 @@
         <div class="stats" id="dbStats">載入中...</div>
         
         <button id="resumeBtn" class="btn-warning" style="display:none;" onclick="resumeCasualSession()">
-            ▶ 發現未完成的「順順考」進度，點擊繼續上次測驗！
+            ▶ 發現未完成的測驗進度，點擊繼續上次測驗！
         </button>
 
         <div class="controls">
@@ -153,6 +153,7 @@
                 <label>測驗模式</label>
                 <select id="quizMode" onchange="toggleModeDesc()">
                     <option value="casual">順順考 (單元推進 + 錯題補考)</option>
+                    <option value="speed">速度優先 (答對即過 + 錯題隔一題重考)</option>
                     <option value="sm2">循序漸進 (經典 SM-2 演算法)</option>
                 </select>
             </div>
@@ -164,7 +165,7 @@
                 </select>
             </div>
             <div>
-                <label>出題順序 (僅限順順考)</label>
+                <label>出題順序 (順順考 / 速度優先)</label>
                 <select id="optOrder">
                     <option value="sequential">依序出題</option>
                     <option value="random">隨機打亂</option>
@@ -225,7 +226,7 @@
     let sm2Progress = JSON.parse(localStorage.getItem('sm2Progress')) || {};
     let globalTurn = parseInt(localStorage.getItem('globalTurn')) || 0;
 
-    // 順順考狀態記憶
+    // 單輪破關狀態記憶（順順考 / 速度優先共用）
     let casualState = JSON.parse(localStorage.getItem('casualSession')) || null;
 
     // 雙擊確認計時器
@@ -279,6 +280,8 @@
         const desc = document.getElementById('modeDesc');
         if(mode === 'casual') {
             desc.innerHTML = "💡 <b>順順考</b>：照著單元順序一題一題刷。答錯的字會先丟進「錯題池」，等該節結束再抓出來考到對為止。中途離開會自動存檔，適合剛開始背單字打底。";
+        } else if (mode === 'speed') {
+            desc.innerHTML = "💡 <b>速度優先</b>：一小節一小節推進，答對一次就算學會；答錯的題目會隔一題立刻再出現，考到對為止，適合考前快速掃過範圍。";
         } else {
             desc.innerHTML = "💡 <b>循序漸進 (SM-2)</b>：在指定範圍內智慧調控！答錯的字會優先插隊重考，系統亦會依據你的作答反應速度自動調整下次複習間距。";
         }
@@ -427,6 +430,11 @@
                         });
                     }
                 });
+                if (Array.isArray(casualState.delayedWrong)) {
+                    casualState.delayedWrong.forEach(entry => {
+                        if (entry && entry.word && repairWordItem(entry.word)) casualChanged = true;
+                    });
+                }
                 if (casualChanged) localStorage.setItem('casualSession', JSON.stringify(casualState));
             }
             showSection('configSection');
@@ -477,14 +485,22 @@
         }
 
         document.getElementById('dbStats').innerHTML = `📦 總題庫量: <b>${wordDatabase.length} 字</b>`;
-        document.getElementById('resumeBtn').style.display = casualState ? 'block' : 'none';
+        const resumeBtn = document.getElementById('resumeBtn');
+        if (casualState) {
+            const modeName = casualState.mode === 'speed' ? '速度優先' : '順順考';
+            resumeBtn.innerText = `▶ 發現未完成的「${modeName}」進度，點擊繼續上次測驗！`;
+            resumeBtn.style.display = 'block';
+        } else {
+            resumeBtn.style.display = 'none';
+        }
     }
 
     function startNewQuiz() {
         const btn = document.getElementById('startBtn');
         if (casualState && !btn.dataset.confirmed) {
+            const modeName = casualState.mode === 'speed' ? '速度優先' : '順順考';
             btn.dataset.confirmed = 'true';
-            btn.innerText = '⚠️ 將覆蓋順順考進度，3 秒內再按一次確認';
+            btn.innerText = `⚠️ 將覆蓋${modeName}進度，3 秒內再按一次確認`;
             startConfirmTimer = setTimeout(() => {
                 delete btn.dataset.confirmed;
                 btn.innerText = '開始測驗';
@@ -512,14 +528,18 @@
 
         if (currentQuizPool.length < quizSettings.count) return alert(`單字量不足以產生 ${quizSettings.count} 個選項`);
 
-        if(currentMode === 'casual') initCasualMode(startU, endU);
+        if(currentMode === 'casual' || currentMode === 'speed') {
+            initUnitSession(startU, endU, currentMode);
+        }
         
         showSection('quizSection'); executeNext();
     }
 
     function resumeCasualSession() {
         if(!casualState) return;
-        currentMode = 'casual'; quizSettings.count = casualState.optCount; currentQuizPool = wordDatabase; 
+        currentMode = casualState.mode || 'casual';
+        quizSettings.count = casualState.optCount;
+        currentQuizPool = wordDatabase; 
         showSection('quizSection'); executeNext();
     }
 
@@ -597,14 +617,26 @@
         localStorage.setItem('globalTurn', globalTurn);
     }
 
-    // --- 順順考邏輯 ---
-    function initCasualMode(startU, endU) {
+    // --- 單輪小節推進共用初始化（順順考 / 速度優先） ---
+    function initUnitSession(startU, endU, mode) {
         const parseUnit = u => { const p = u.split('-'); return parseInt(p[0]) * 100 + parseInt(p[1]); };
         const sVal = parseUnit(startU); const eVal = parseUnit(endU);
         const unitsInRange = [...new Set(wordDatabase.filter(w => { const val = parseUnit(w.unit); return val >= sVal && val <= eVal; }).map(w => w.unit))];
 
-        casualState = { units: unitsInRange, currentUnit: '', pendingWords: [], reviewQueue: [], wrongPool: [], isReviewPhase: false, optCount: quizSettings.count, order: quizSettings.order };
+        casualState = {
+            mode: mode,
+            units: unitsInRange,
+            currentUnit: '',
+            pendingWords: [],
+            reviewQueue: [],
+            wrongPool: [],
+            delayedWrong: [],
+            isReviewPhase: false,
+            optCount: quizSettings.count,
+            order: quizSettings.order
+        };
         loadNextCasualUnit();
+        localStorage.setItem('casualSession', JSON.stringify(casualState));
     }
 
     function loadNextCasualUnit() {
@@ -615,6 +647,7 @@
         return true;
     }
 
+    // --- 順順考邏輯 ---
     function getNextCasualWord() {
         if (casualState.isReviewPhase) {
             if (casualState.reviewQueue.length > 0) return casualState.reviewQueue.shift();
@@ -640,6 +673,39 @@
         localStorage.setItem('casualSession', JSON.stringify(casualState));
     }
 
+    // --- 速度優先邏輯（答對一次即學會，答錯隔 1 題重考） ---
+    function getNextSpeedWord() {
+        if (!casualState.delayedWrong) casualState.delayedWrong = [];
+
+        const readyIdx = casualState.delayedWrong.findIndex(item => item.wait <= 0);
+        if (readyIdx !== -1) {
+            return casualState.delayedWrong.splice(readyIdx, 1)[0].word;
+        }
+
+        if (casualState.pendingWords.length > 0) {
+            return casualState.pendingWords.shift();
+        }
+
+        if (casualState.delayedWrong.length > 0) {
+            return casualState.delayedWrong.shift().word;
+        }
+
+        if (!loadNextCasualUnit()) {
+            return null;
+        }
+        return getNextSpeedWord();
+    }
+
+    function handleSpeedAnswer(isCorrect, wordObj) {
+        if (!casualState.delayedWrong) casualState.delayedWrong = [];
+        casualState.delayedWrong.forEach(item => { item.wait -= 1; });
+
+        if (!isCorrect) {
+            casualState.delayedWrong.push({ word: wordObj, wait: 1 });
+        }
+        localStorage.setItem('casualSession', JSON.stringify(casualState));
+    }
+
     // --- 共用執行邏輯 ---
     function executeNext() {
         document.getElementById('feedbackBox').classList.remove('show');
@@ -647,6 +713,13 @@
 
         if (currentMode === 'sm2') {
             currentQuestion = getNextSm2Word();
+        } else if (currentMode === 'speed') {
+            currentQuestion = getNextSpeedWord();
+            if (!currentQuestion) {
+                alert("🎉 恭喜！範圍內的所有題目均已全數破關！");
+                localStorage.removeItem('casualSession'); casualState = null;
+                showSection('configSection'); return;
+            }
         } else {
             currentQuestion = getNextCasualWord();
             if (!currentQuestion) {
@@ -689,6 +762,8 @@
         
         if (currentMode === 'sm2') {
             handleSm2Answer(isCorrect, currentQuestion.id, elapsedSec, currentQuestion.sentence);
+        } else if (currentMode === 'speed') {
+            handleSpeedAnswer(isCorrect, currentQuestion);
         } else {
             handleCasualAnswer(isCorrect, currentQuestion);
         }
@@ -762,6 +837,13 @@
                 <div>📊 <b>SM-2 智慧調控</b></div>
                 <div>熟練: <b style="color:var(--success)">${mastered}</b></div>
                 <div>學習中/待加強: <b style="color:var(--warning)">${learning}</b></div>`;
+        } else if (currentMode === 'speed') {
+            const delayedCount = (casualState.delayedWrong || []).length;
+            const leftCount = casualState.pendingWords.length + delayedCount;
+            box.innerHTML = `
+                <div>⚡ <b>${casualState.currentUnit}</b></div>
+                <div>本節剩餘: <b>${leftCount} 題</b></div>
+                <div>待重考: <b style="color:var(--danger)">${delayedCount}</b></div>`;
         } else {
             const isRev = casualState.isReviewPhase;
             const stateStr = isRev ? `<span class="badge">錯題結算</span>` : `<span style="color:var(--primary); font-weight:bold;">${casualState.currentUnit}</span>`;
