@@ -154,6 +154,7 @@
                 <select id="quizMode" onchange="toggleModeDesc()">
                     <option value="casual">順順考 (單元推進 + 錯題補考)</option>
                     <option value="speed">速度優先 (答對即過 + 錯題隔一題重考)</option>
+                    <option value="sm2_2x">兩次畢業 (類 SM-2 + 答對兩次不再出)</option>
                     <option value="sm2">循序漸進 (經典 SM-2 演算法)</option>
                 </select>
             </div>
@@ -226,6 +227,10 @@
     let sm2Progress = JSON.parse(localStorage.getItem('sm2Progress')) || {};
     let globalTurn = parseInt(localStorage.getItem('globalTurn')) || 0;
 
+    // 兩次畢業 (類 SM-2) 狀態記憶
+    let sm2TwoProgress = JSON.parse(localStorage.getItem('sm2TwoProgress')) || {};
+    let sm2TwoTurn = parseInt(localStorage.getItem('sm2TwoTurn')) || 0;
+
     // 單輪破關狀態記憶（順順考 / 速度優先共用）
     let casualState = JSON.parse(localStorage.getItem('casualSession')) || null;
 
@@ -282,6 +287,8 @@
             desc.innerHTML = "💡 <b>順順考</b>：照著單元順序一題一題刷。答錯的字會先丟進「錯題池」，等該節結束再抓出來考到對為止。中途離開會自動存檔，適合剛開始背單字打底。";
         } else if (mode === 'speed') {
             desc.innerHTML = "💡 <b>速度優先</b>：一小節一小節推進，答對一次就算學會；答錯的題目會隔一題立刻再出現，考到對為止，適合考前快速掃過範圍。";
+        } else if (mode === 'sm2_2x') {
+            desc.innerHTML = "💡 <b>兩次畢業 (類 SM-2)</b>：依作答反應速度動態安排複習間隔，答錯優先插隊重考；<b>連續答對兩次即視為熟練畢業，後續不再出現</b>，範圍內全數畢業即破關。";
         } else {
             desc.innerHTML = "💡 <b>循序漸進 (SM-2)</b>：在指定範圍內智慧調控！答錯的字會優先插隊重考，系統亦會依據你的作答反應速度自動調整下次複習間距。";
         }
@@ -318,8 +325,12 @@
         delete btn.dataset.confirmed;
         localStorage.removeItem('sm2Progress');
         localStorage.removeItem('globalTurn');
+        localStorage.removeItem('sm2TwoProgress');
+        localStorage.removeItem('sm2TwoTurn');
         localStorage.removeItem('casualSession');
-        sm2Progress = {}; globalTurn = 0; casualState = null;
+        sm2Progress = {}; globalTurn = 0;
+        sm2TwoProgress = {}; sm2TwoTurn = 0;
+        casualState = null;
         updateConfigUI();
         btn.innerText = '✅ 紀錄已完全清除！';
         setTimeout(() => { btn.innerText = '清除所有學習與錯題紀錄'; }, 2000);
@@ -404,6 +415,10 @@
                 sm2Progress[item.id] = sm2Progress[oldId];
                 delete sm2Progress[oldId];
             }
+            if (sm2TwoProgress[oldId] && !sm2TwoProgress[item.id]) {
+                sm2TwoProgress[item.id] = sm2TwoProgress[oldId];
+                delete sm2TwoProgress[oldId];
+            }
             return true;
         }
         return false;
@@ -420,6 +435,7 @@
             if (dbChanged) {
                 localStorage.setItem('vocabularyDatabase', JSON.stringify(wordDatabase));
                 localStorage.setItem('sm2Progress', JSON.stringify(sm2Progress));
+                localStorage.setItem('sm2TwoProgress', JSON.stringify(sm2TwoProgress));
             }
             if (casualState) {
                 let casualChanged = false;
@@ -497,7 +513,10 @@
 
     function startNewQuiz() {
         const btn = document.getElementById('startBtn');
-        if (casualState && !btn.dataset.confirmed) {
+        const mode = document.getElementById('quizMode').value;
+        const isUnitMode = (mode === 'casual' || mode === 'speed');
+
+        if (isUnitMode && casualState && !btn.dataset.confirmed) {
             const modeName = casualState.mode === 'speed' ? '速度優先' : '順順考';
             btn.dataset.confirmed = 'true';
             btn.innerText = `⚠️ 將覆蓋${modeName}進度，3 秒內再按一次確認`;
@@ -513,7 +532,7 @@
         btn.innerText = '開始測驗';
 
         saveUserPrefs();
-        currentMode = document.getElementById('quizMode').value;
+        currentMode = mode;
         quizSettings.count = parseInt(document.getElementById('optCount').value);
         quizSettings.order = document.getElementById('optOrder').value;
 
@@ -528,7 +547,7 @@
 
         if (currentQuizPool.length < quizSettings.count) return alert(`單字量不足以產生 ${quizSettings.count} 個選項`);
 
-        if(currentMode === 'casual' || currentMode === 'speed') {
+        if(isUnitMode) {
             initUnitSession(startU, endU, currentMode);
         }
         
@@ -541,6 +560,19 @@
         quizSettings.count = casualState.optCount;
         currentQuizPool = wordDatabase; 
         showSection('quizSection'); executeNext();
+    }
+
+    // --- 共用作答品質評估 ---
+    function evaluateResponseQuality(isCorrect, elapsedSec, sentence) {
+        if (!isCorrect) return 1;
+
+        const wordCount = sentence.trim().split(/\s+/).length;
+        const fastLimit = Math.max(3.0, 1.5 + wordCount * 0.22);
+        const slowLimit = fastLimit * 2.2;
+
+        if (elapsedSec <= fastLimit) return 5;
+        if (elapsedSec <= slowLimit) return 4;
+        return 3;
     }
 
     // --- SM-2 演算法核心（錯題優先插隊 + 後台作答時間分級） ---
@@ -569,18 +601,6 @@
 
         let upcoming = [...currentQuizPool].sort((a, b) => sm2Progress[a.id].nextReview - sm2Progress[b.id].nextReview);
         return upcoming[0];
-    }
-
-    function evaluateResponseQuality(isCorrect, elapsedSec, sentence) {
-        if (!isCorrect) return 1;
-
-        const wordCount = sentence.trim().split(/\s+/).length;
-        const fastLimit = Math.max(3.0, 1.5 + wordCount * 0.22);
-        const slowLimit = fastLimit * 2.2;
-
-        if (elapsedSec <= fastLimit) return 5;
-        if (elapsedSec <= slowLimit) return 4;
-        return 3;
     }
 
     function handleSm2Answer(isCorrect, wordId, elapsedSec, sentence) {
@@ -615,6 +635,71 @@
         p.nextReview = globalTurn + p.interval;
         localStorage.setItem('sm2Progress', JSON.stringify(sm2Progress));
         localStorage.setItem('globalTurn', globalTurn);
+    }
+
+    // --- 兩次畢業 (類 SM-2，連續答對 2 次即熟練不再出) ---
+    function getNextSm2TwoWord() {
+        const remaining = currentQuizPool.filter(w => {
+            const p = sm2TwoProgress[w.id];
+            return !p || p.repetition < 2;
+        });
+
+        if (remaining.length === 0) return null;
+
+        let reviewDue = remaining.filter(w => {
+            const p = sm2TwoProgress[w.id];
+            return p && p.nextReview <= sm2TwoTurn;
+        });
+
+        if (reviewDue.length > 0) {
+            reviewDue.sort((a, b) => {
+                const pa = sm2TwoProgress[a.id], pb = sm2TwoProgress[b.id];
+                if (pa.repetition !== pb.repetition) return pa.repetition - pb.repetition;
+                return pa.nextReview - pb.nextReview;
+            });
+            const topUrgent = reviewDue.slice(0, 3);
+            const candidates = topUrgent.filter(w => !currentQuestion || w.id !== currentQuestion.id);
+            const pool = candidates.length > 0 ? candidates : topUrgent;
+            return pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        let unseen = remaining.filter(w => !sm2TwoProgress[w.id]);
+        if (unseen.length > 0) {
+            return unseen[Math.floor(Math.random() * unseen.length)];
+        }
+
+        let upcoming = [...remaining].sort((a, b) => sm2TwoProgress[a.id].nextReview - sm2TwoProgress[b.id].nextReview);
+        const nonRepeat = upcoming.filter(w => !currentQuestion || w.id !== currentQuestion.id);
+        return nonRepeat.length > 0 ? nonRepeat[0] : upcoming[0];
+    }
+
+    function handleSm2TwoAnswer(isCorrect, wordId, elapsedSec, sentence) {
+        if (!sm2TwoProgress[wordId]) sm2TwoProgress[wordId] = { interval: 0, repetition: 0, efactor: 2.5, nextReview: 0 };
+        let p = sm2TwoProgress[wordId];
+        sm2TwoTurn++;
+
+        const quality = evaluateResponseQuality(isCorrect, elapsedSec, sentence);
+
+        if (quality < 3) {
+            p.repetition = 0;
+            p.interval = 1;
+            p.efactor = Math.max(1.3, p.efactor - 0.2);
+        } else if (quality === 3) {
+            p.repetition++;
+            p.interval = 1;
+            p.efactor = Math.max(1.3, p.efactor - 0.14);
+        } else if (quality === 4) {
+            p.repetition++;
+            p.interval = 2;
+        } else {
+            p.repetition++;
+            p.interval = 4;
+            p.efactor = Math.min(3.0, p.efactor + 0.1);
+        }
+
+        p.nextReview = sm2TwoTurn + p.interval;
+        localStorage.setItem('sm2TwoProgress', JSON.stringify(sm2TwoProgress));
+        localStorage.setItem('sm2TwoTurn', sm2TwoTurn);
     }
 
     // --- 單輪小節推進共用初始化（順順考 / 速度優先） ---
@@ -713,6 +798,12 @@
 
         if (currentMode === 'sm2') {
             currentQuestion = getNextSm2Word();
+        } else if (currentMode === 'sm2_2x') {
+            currentQuestion = getNextSm2TwoWord();
+            if (!currentQuestion) {
+                alert("🎉 恭喜！選定範圍內的單字已全部答對兩次畢業！");
+                showSection('configSection'); return;
+            }
         } else if (currentMode === 'speed') {
             currentQuestion = getNextSpeedWord();
             if (!currentQuestion) {
@@ -731,7 +822,7 @@
 
         document.getElementById('questionText').innerText = createBlankSentence(currentQuestion.sentence, currentQuestion.word);
         let options = new Set([currentQuestion]);
-        const poolToUse = currentMode === 'sm2' ? currentQuizPool : wordDatabase;
+        const poolToUse = (currentMode === 'sm2' || currentMode === 'sm2_2x') ? currentQuizPool : wordDatabase;
         while(options.size < quizSettings.count) { options.add(poolToUse[Math.floor(Math.random() * poolToUse.length)]); }
         
         const shuffled = Array.from(options).sort(() => Math.random() - 0.5);
@@ -762,6 +853,8 @@
         
         if (currentMode === 'sm2') {
             handleSm2Answer(isCorrect, currentQuestion.id, elapsedSec, currentQuestion.sentence);
+        } else if (currentMode === 'sm2_2x') {
+            handleSm2TwoAnswer(isCorrect, currentQuestion.id, elapsedSec, currentQuestion.sentence);
         } else if (currentMode === 'speed') {
             handleSpeedAnswer(isCorrect, currentQuestion);
         } else {
@@ -837,6 +930,17 @@
                 <div>📊 <b>SM-2 智慧調控</b></div>
                 <div>熟練: <b style="color:var(--success)">${mastered}</b></div>
                 <div>學習中/待加強: <b style="color:var(--warning)">${learning}</b></div>`;
+        } else if (currentMode === 'sm2_2x') {
+            let graduated = 0;
+            currentQuizPool.forEach(w => {
+                const p = sm2TwoProgress[w.id];
+                if (p && p.repetition >= 2) graduated++;
+            });
+            const leftCount = currentQuizPool.length - graduated;
+            box.innerHTML = `
+                <div>🎯 <b>兩次畢業</b></div>
+                <div>已畢業: <b style="color:var(--success)">${graduated} / ${currentQuizPool.length}</b></div>
+                <div>剩餘: <b style="color:var(--warning)">${leftCount} 題</b></div>`;
         } else if (currentMode === 'speed') {
             const delayedCount = (casualState.delayedWrong || []).length;
             const leftCount = casualState.pendingWords.length + delayedCount;
