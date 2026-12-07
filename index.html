@@ -360,7 +360,11 @@
 
     function splitWordAndTranslation(line) {
         if (!/[\u4E00-\u9FFF]/.test(line)) return null;
-        const splitRegex = /\s+(?=(?:(?:n|v|vt|vi|adj|adv|prep|conj|pron|int|aux|art|phr|pl|sing)\.|[\(\[（【](?:n|v|vt|vi|adj|adv|prep|conj|pron|int|aux|art|phr)\.?[\)\]）】]|[\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]))/i;
+        const posPattern = '(?:n|v|vt|vi|adj|adv|prep|conj|pron|int|aux|art|phr|pl|sing)\\.';
+        const splitRegex = new RegExp(
+            `\\s+(?=(?:${posPattern}(?:\\s*\\/\\s*${posPattern})*|[\\(\\[（【]\\s*(?:n|v|vt|vi|adj|adv|prep|conj|pron|int|aux|art|phr|pl|sing)\\.?\\s*[\\)\\]）】]|[\\(\\[（【][^\\)\\]）】]*[\\u4E00-\\u9FFF]|[\\u4E00-\\u9FFF\\u3000-\\u303F\\uFF00-\\uFFEF]))`,
+            'i'
+        );
         const idx = line.search(splitRegex);
         if (idx > 0) {
             const word = line.slice(0, idx).trim();
@@ -369,7 +373,7 @@
                 return { word, translation };
             }
         }
-        const fallback = line.match(/^([a-zA-Z][a-zA-Z0-9\-\.\'\/]*)\s*([\u4E00-\u9FFF].*)$/);
+        const fallback = line.match(/^([a-zA-Z][a-zA-Z0-9\-\.\'\/]*)\s*((?:[\(\[（【][^)\]）】]*[\u4E00-\u9FFF]|[\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]).*)$/);
         if (fallback) {
             return { word: fallback[1].trim(), translation: fallback[2].trim() };
         }
@@ -403,10 +407,10 @@
     }
 
     function repairWordItem(item) {
-        if (!item || !item.word || !item.translation) return false;
-        const combined = `${item.word} ${item.translation}`.trim();
+        if (!item || !item.word) return false;
+        const combined = `${item.word} ${item.translation || ''}`.trim();
         const fixed = splitWordAndTranslation(combined);
-        if (fixed && (fixed.word !== item.word || fixed.translation !== item.translation)) {
+        if (fixed && (fixed.word !== item.word || fixed.translation !== (item.translation || ''))) {
             const oldId = item.id;
             item.word = fixed.word;
             item.translation = fixed.translation;
