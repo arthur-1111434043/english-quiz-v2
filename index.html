@@ -881,6 +881,10 @@
         if (w.endsWith('e') && w.length > 2) {
             forms.push(safe.slice(0, -1) + '(?:e|ed|ing|es)[a-z]*');
         }
+        if (/[aeiou][bcdfghlmnprstvz]$/.test(w) && w.length >= 3) {
+            const lastChar = safe.slice(-1);
+            forms.push(safe + lastChar + '(?:ed|ing|er|est)');
+        }
         return `(?:${forms.join('|')})`;
     }
 
@@ -893,15 +897,19 @@
             const joined = parts.join('').replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
             return new RegExp(`\\b(?:${firstForms}\\s+${rest}|${joined}[a-z]*)\\b`, 'gi');
         }
-        const singleForms = getWordForms(clean);
-        const shortStem = clean.length > 4 ? clean.slice(0, 4).replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&') : null;
-        return new RegExp(`\\b(?:${singleForms}${shortStem ? '|' + shortStem + '[a-z]*' : ''})\\b`, 'gi');
+        return new RegExp(`\\b${getWordForms(clean)}\\b`, 'gi');
     }
 
     function createBlankSentence(sentence, word) {
         const regex = buildMatchRegex(word);
         if (sentence.match(regex)) return sentence.replace(regex, '__________');
-        const safeWord = word.trim().replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+        const clean = word.trim();
+        if (clean.length >= 6 && !/\s/.test(clean)) {
+            const stem = clean.slice(0, -2).replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+            const stemRegex = new RegExp(`\\b${stem}[a-z]*\\b`, 'i');
+            if (sentence.match(stemRegex)) return sentence.replace(stemRegex, '__________');
+        }
+        const safeWord = clean.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
         return sentence.replace(new RegExp(safeWord, 'i'), '__________');
     }
 
@@ -914,7 +922,15 @@
         
         const regex = buildMatchRegex(currentQuestion.word);
         let hlSentence = currentQuestion.sentence;
-        if(hlSentence.match(regex)) hlSentence = hlSentence.replace(regex, match => `<u><b>${match}</b></u>`);
+        if (hlSentence.match(regex)) {
+            hlSentence = hlSentence.replace(regex, match => `<u><b>${match}</b></u>`);
+        } else {
+            const clean = currentQuestion.word.trim();
+            if (clean.length >= 6 && !/\s/.test(clean)) {
+                const stem = clean.slice(0, -2).replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+                hlSentence = hlSentence.replace(new RegExp(`\\b${stem}[a-z]*\\b`, 'i'), match => `<u><b>${match}</b></u>`);
+            }
+        }
         document.getElementById('fbSentence').innerHTML = hlSentence;
 
         const otherOpts = allOptions.filter(o => o.id !== currentQuestion.id);
