@@ -59,10 +59,13 @@
         .header h1 { margin: 0; font-size: 24px; font-weight: 700; }
 
         button { cursor: pointer; border: none; border-radius: 8px; font-weight: 600; padding: 12px 16px; font-size: 16px; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
         .btn-theme { background-color: var(--border-color); color: var(--text-main); }
         .btn-primary { background-color: var(--primary); color: var(--btn-text); width: 100%; margin-top: 10px; }
-        .btn-primary:hover { background-color: var(--primary-hover); transform: translateY(-1px); }
+        .btn-primary:hover:not(:disabled) { background-color: var(--primary-hover); transform: translateY(-1px); }
         .btn-warning { background-color: var(--warning); color: #fff; width: 100%; margin-bottom: 15px; font-size: 16px; padding: 15px; animation: pulse 2s infinite;}
+        .btn-mistake { width: 100%; margin-top: 12px; color: var(--danger); background: rgba(229, 62, 62, 0.12); border: 1px solid rgba(229, 62, 62, 0.25); }
+        .btn-mistake:hover:not(:disabled) { background: rgba(229, 62, 62, 0.2); }
         
         @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.85; } 100% { opacity: 1; } }
 
@@ -133,6 +136,62 @@
         .word-highlight { font-weight: 700; color: var(--primary); font-size: 20px;}
         .sys-msg { color: var(--success); font-size: 14px; margin-top: 10px; display: none; }
         .badge { background: var(--danger); color: white; padding: 3px 8px; border-radius: 6px; font-size: 12px; vertical-align: middle; margin-left: 5px; font-weight: 600;}
+
+        /* 錯題本樣式 */
+        .mistake-option-row {
+            display: flex; align-items: center; gap: 8px; font-size: 14px;
+            color: var(--text-muted); margin-bottom: 14px; cursor: pointer; user-select: none;
+        }
+        .mistake-option-row input { width: auto; margin: 0; cursor: pointer; }
+        .mistake-actions {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px;
+        }
+        .mistake-actions #startMistakeBtn { grid-column: 1 / -1; padding: 14px; font-size: 16px; }
+        .mistake-actions button:not(#startMistakeBtn) {
+            padding: 10px 6px; font-size: 13px; white-space: nowrap;
+        }
+        @media (min-width: 600px) {
+            .mistake-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+            .mistake-actions #startMistakeBtn { flex: 2; padding: 12px 16px; }
+            .mistake-actions button:not(#startMistakeBtn) { flex: 1; padding: 12px 14px; font-size: 14px; }
+        }
+        .mistake-list { display: flex; flex-direction: column; gap: 12px; }
+        .mistake-card {
+            background: var(--bg-color); border: 1px solid var(--border-color);
+            border-left: 4px solid var(--danger); border-radius: 12px; padding: 14px 16px;
+        }
+        .mistake-card-top {
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px;
+        }
+        .mistake-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+        .unit-tag {
+            background: var(--border-color); color: var(--text-main);
+            padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;
+        }
+        .wrong-count-tag {
+            background: rgba(229, 62, 62, 0.15); color: var(--danger);
+            padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 700;
+        }
+        .mistake-time { font-size: 12px; color: var(--text-muted); }
+        .mistake-word { font-size: 19px; font-weight: 700; color: var(--primary); word-break: break-word; }
+        .mistake-trans { font-size: 15px; color: var(--text-main); margin-top: 4px; line-height: 1.45; }
+        .mistake-trans.masked {
+            color: transparent; background: var(--border-color); border-radius: 6px;
+            user-select: none; cursor: pointer; display: inline-block; padding: 1px 8px;
+        }
+        .mistake-trans.masked.revealed {
+            color: var(--text-main); background: transparent; padding: 0;
+        }
+        .mistake-sentence { font-size: 14px; color: var(--text-muted); margin: 8px 0 0 0; line-height: 1.5; }
+        .btn-remove-mistake {
+            background: transparent; color: var(--text-muted); border: 1px solid var(--border-color);
+            padding: 5px 10px; font-size: 12px; border-radius: 6px; flex-shrink: 0;
+        }
+        .btn-remove-mistake:hover { color: var(--danger); border-color: var(--danger); }
+        .mistake-empty {
+            text-align: center; padding: 36px 20px; background: var(--bg-color);
+            border-radius: 12px; color: var(--text-muted); font-size: 15px; line-height: 1.6;
+        }
     </style>
 </head>
 <body>
@@ -214,8 +273,9 @@
         </div>
 
         <button id="startBtn" class="btn-primary" onclick="startNewQuiz()" style="padding: 16px; font-size: 18px; margin-top: 10px;">開始測驗</button>
-        <button class="btn-theme" style="width: 100%; margin-top: 15px;" onclick="showSection('setupSection')">重新匯入新題庫</button>
-        <button id="clearBtn" class="btn-theme" style="width: 100%; margin-top: 15px; color: var(--danger); background: rgba(229,62,62,0.1);" onclick="clearAllProgress()">清除所有學習與錯題紀錄</button>
+        <button id="openMistakeBtn" class="btn-mistake" onclick="showSection('mistakeSection')">📕 錯題本 (0 題)</button>
+        <button class="btn-theme" style="width: 100%; margin-top: 12px;" onclick="showSection('setupSection')">重新匯入新題庫</button>
+        <button id="clearBtn" class="btn-theme" style="width: 100%; margin-top: 12px; color: var(--danger); background: rgba(229,62,62,0.1);" onclick="clearAllProgress()">清除所有學習與錯題紀錄</button>
     </div>
 
     <!-- 步驟三：刷題區 -->
@@ -236,7 +296,50 @@
             <button class="btn-primary" style="margin-top: 15px;" id="nextBtn" onclick="nextQuestion()">下一題<span class="kbd-next-hint"> (Enter / ← →)</span></button>
         </div>
         
-        <button class="btn-theme" style="margin-top: 30px; width: 100%;" onclick="showSection('configSection')">暫停測驗並返回設定</button>
+        <button class="btn-theme" id="pauseQuizBtn" style="margin-top: 30px; width: 100%;" onclick="exitQuiz()">暫停測驗並返回設定</button>
+    </div>
+
+    <!-- 步驟四：錯題本 -->
+    <div id="mistakeSection" class="section">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:15px;">
+            <h2 style="margin:0;">📕 錯題本</h2>
+            <button class="btn-theme" style="padding:8px 14px; font-size:14px;" onclick="showSection('configSection')">← 返回設定</button>
+        </div>
+
+        <div class="stats" id="mistakeStats">共 0 題</div>
+
+        <div class="controls" style="margin-bottom:10px;">
+            <div>
+                <label>篩選小節</label>
+                <select id="mistakeUnitFilter" onchange="renderMistakeList()">
+                    <option value="">全部小節</option>
+                </select>
+            </div>
+            <div>
+                <label>排序方式</label>
+                <select id="mistakeSort" onchange="renderMistakeList()">
+                    <option value="count">常錯優先</option>
+                    <option value="recent">最近答錯</option>
+                    <option value="unit">依小節順序</option>
+                </select>
+            </div>
+        </div>
+
+        <input type="text" id="mistakeSearch" placeholder="搜尋單字、中文或例句..." oninput="renderMistakeList()" style="margin-bottom:12px;">
+
+        <label class="mistake-option-row">
+            <input type="checkbox" id="mistakeAutoRemove" checked onchange="saveMistakePrefs()">
+            <span>特訓答對後，自動從錯題本移出</span>
+        </label>
+
+        <div class="mistake-actions">
+            <button class="btn-primary" id="startMistakeBtn" onclick="startMistakeQuiz()" style="margin-top:0;">🎯 專攻篩選錯題</button>
+            <button class="btn-theme" id="toggleMaskBtn" onclick="toggleMistakeMask()">遮蔽中文</button>
+            <button class="btn-theme" id="copyMistakeBtn" onclick="copyMistakeList()">📋 複製清單</button>
+            <button class="btn-theme" id="clearMistakeBtn" style="color:var(--danger); background:rgba(229,62,62,0.1);" onclick="clearMistakeBook()">清空錯題</button>
+        </div>
+
+        <div id="mistakeList" class="mistake-list"></div>
     </div>
 </div>
 
@@ -259,9 +362,16 @@
     // 單輪破關狀態記憶（順順考 / 速度優先共用）
     let casualState = JSON.parse(localStorage.getItem('casualSession')) || null;
 
+    // 錯題本狀態記憶
+    let wrongNotebook = JSON.parse(localStorage.getItem('wrongNotebook')) || {};
+    let mistakeState = null;
+    let hideMistakeTrans = false;
+
     // 雙擊確認計時器
     let clearConfirmTimer = null;
     let startConfirmTimer = null;
+    let mistakeClearTimer = null;
+    let mistakeResetMsgTimer = null;
 
     // 完整不規則動詞表
     const irregularMap = {
@@ -310,6 +420,20 @@
         'write': ['wrote', 'written']
     };
 
+    function parseUnitValue(u) {
+        const p = String(u || '').split('-').map(Number);
+        return (isNaN(p[0]) ? 0 : p[0]) * 100 + (isNaN(p[1]) ? 0 : p[1]);
+    }
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function applyTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme);
         const btn = document.getElementById('themeToggle');
@@ -330,7 +454,19 @@
     function showSection(sectionId) {
         document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
         document.getElementById(sectionId).classList.add('active');
-        if(sectionId === 'configSection') updateConfigUI();
+        if (sectionId === 'configSection') updateConfigUI();
+        if (sectionId === 'mistakeSection') {
+            resetMistakeClearBtn();
+            renderMistakeBook();
+        }
+    }
+
+    function exitQuiz() {
+        if (currentMode === 'mistake') {
+            showSection('mistakeSection');
+        } else {
+            showSection('configSection');
+        }
     }
 
     function toggleModeDesc() {
@@ -362,6 +498,16 @@
         }
     }
 
+    function resetMistakeClearBtn() {
+        clearTimeout(mistakeClearTimer);
+        clearTimeout(mistakeResetMsgTimer);
+        const btn = document.getElementById('clearMistakeBtn');
+        if (btn) {
+            delete btn.dataset.confirmed;
+            btn.innerText = '清空錯題';
+        }
+    }
+
     function clearAllProgress() {
         const btn = document.getElementById('clearBtn');
         if (!btn.dataset.confirmed) {
@@ -381,9 +527,12 @@
         localStorage.removeItem('sm2TwoProgress');
         localStorage.removeItem('sm2TwoTurn');
         localStorage.removeItem('casualSession');
+        localStorage.removeItem('wrongNotebook');
         sm2Progress = {}; globalTurn = 0;
         sm2TwoProgress = {}; sm2TwoTurn = 0;
         casualState = null;
+        wrongNotebook = {};
+        mistakeState = null;
         updateConfigUI();
         btn.innerText = '✅ 紀錄已完全清除！';
         setTimeout(() => { btn.innerText = '清除所有學習與錯題紀錄'; }, 2000);
@@ -482,6 +631,7 @@
     }
 
     function loadDatabase() {
+        loadMistakePrefs();
         const savedDB = localStorage.getItem('vocabularyDatabase');
         if (savedDB) {
             wordDatabase = JSON.parse(savedDB);
@@ -514,6 +664,26 @@
         } else {
             showSection('setupSection');
         }
+
+        const repairedNotebook = {};
+        let notebookChanged = false;
+        Object.values(wrongNotebook).forEach(entry => {
+            if (!entry || !entry.id) { notebookChanged = true; return; }
+            const oldId = entry.id;
+            if (repairWordItem(entry)) notebookChanged = true;
+            if (entry.id !== oldId) notebookChanged = true;
+            if (repairedNotebook[entry.id]) {
+                repairedNotebook[entry.id].count = (repairedNotebook[entry.id].count || 1) + (entry.count || 1);
+                repairedNotebook[entry.id].lastWrong = Math.max(repairedNotebook[entry.id].lastWrong || 0, entry.lastWrong || 0);
+                notebookChanged = true;
+            } else {
+                repairedNotebook[entry.id] = entry;
+            }
+        });
+        if (notebookChanged) {
+            wrongNotebook = repairedNotebook;
+            saveWrongNotebook();
+        }
         toggleModeDesc();
     }
 
@@ -530,11 +700,8 @@
 
     function updateConfigUI() {
         resetConfirmButtons();
-        if(wordDatabase.length === 0) return;
-        const units = [...new Set(wordDatabase.map(w => w.unit))].sort((a, b) => {
-            const [a1, a2] = a.split('-').map(Number); const [b1, b2] = b.split('-').map(Number);
-            return a1 !== b1 ? a1 - b1 : a2 - b2;
-        });
+        if (wordDatabase.length === 0) return;
+        const units = [...new Set(wordDatabase.map(w => w.unit))].sort((a, b) => parseUnitValue(a) - parseUnitValue(b));
         const startSel = document.getElementById('startUnit'); const endSel = document.getElementById('endUnit');
         startSel.innerHTML = ''; endSel.innerHTML = '';
         units.forEach(u => { startSel.add(new Option(u, u)); endSel.add(new Option(u, u)); });
@@ -558,6 +725,8 @@
         }
 
         document.getElementById('dbStats').innerHTML = `📦 總題庫量: <b>${wordDatabase.length} 字</b>`;
+        updateMistakeEntryBtn();
+
         const resumeBtn = document.getElementById('resumeBtn');
         if (casualState) {
             const modeName = casualState.mode === 'speed' ? '速度優先' : '順順考';
@@ -565,6 +734,331 @@
             resumeBtn.style.display = 'block';
         } else {
             resumeBtn.style.display = 'none';
+        }
+    }
+
+    function updateMistakeEntryBtn() {
+        const btn = document.getElementById('openMistakeBtn');
+        if (btn) {
+            const count = Object.keys(wrongNotebook).length;
+            btn.innerText = `📕 錯題本 (${count} 題)`;
+        }
+    }
+
+    // --- 錯題本核心邏輯 ---
+    function saveWrongNotebook() {
+        localStorage.setItem('wrongNotebook', JSON.stringify(wrongNotebook));
+        updateMistakeEntryBtn();
+    }
+
+    function loadMistakePrefs() {
+        const saved = localStorage.getItem('mistakeAutoRemove');
+        const cb = document.getElementById('mistakeAutoRemove');
+        if (cb) {
+            cb.checked = saved === null ? true : saved === 'true';
+        }
+    }
+
+    function saveMistakePrefs() {
+        const cb = document.getElementById('mistakeAutoRemove');
+        if (cb) {
+            localStorage.setItem('mistakeAutoRemove', cb.checked ? 'true' : 'false');
+        }
+    }
+
+    function recordWrongWord(wordObj) {
+        if (!wordObj || !wordObj.id) return;
+        const existing = wrongNotebook[wordObj.id];
+        if (existing) {
+            existing.count = (existing.count || 1) + 1;
+            existing.lastWrong = Date.now();
+            existing.unit = wordObj.unit;
+            existing.word = wordObj.word;
+            existing.translation = wordObj.translation;
+            existing.sentence = wordObj.sentence;
+        } else {
+            wrongNotebook[wordObj.id] = {
+                id: wordObj.id,
+                unit: wordObj.unit,
+                word: wordObj.word,
+                translation: wordObj.translation,
+                sentence: wordObj.sentence,
+                count: 1,
+                lastWrong: Date.now()
+            };
+        }
+        saveWrongNotebook();
+    }
+
+    function removeWrongWord(wordId, shouldRerender = false) {
+        if (wrongNotebook[wordId]) {
+            delete wrongNotebook[wordId];
+            saveWrongNotebook();
+            if (shouldRerender) renderMistakeBook();
+        }
+    }
+
+    function formatWrongTime(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        return `${mm}/${dd} ${hh}:${min}`;
+    }
+
+    function populateMistakeUnitFilter() {
+        const sel = document.getElementById('mistakeUnitFilter');
+        const prevVal = sel.value;
+        const units = [...new Set(Object.values(wrongNotebook).map(w => w.unit))].sort((a, b) => parseUnitValue(a) - parseUnitValue(b));
+        sel.innerHTML = '<option value="">全部小節</option>';
+        units.forEach(u => sel.add(new Option(u, u)));
+        sel.value = units.includes(prevVal) ? prevVal : '';
+    }
+
+    function getFilteredMistakeItems() {
+        const unitFilter = document.getElementById('mistakeUnitFilter').value;
+        const sortBy = document.getElementById('mistakeSort').value;
+        const keyword = document.getElementById('mistakeSearch').value.trim().toLowerCase();
+
+        let items = Object.values(wrongNotebook);
+        if (unitFilter) {
+            items = items.filter(w => w.unit === unitFilter);
+        }
+        if (keyword) {
+            items = items.filter(w =>
+                (w.word || '').toLowerCase().includes(keyword) ||
+                (w.translation || '').toLowerCase().includes(keyword) ||
+                (w.sentence || '').toLowerCase().includes(keyword)
+            );
+        }
+
+        if (sortBy === 'recent') {
+            items.sort((a, b) => (b.lastWrong || 0) - (a.lastWrong || 0));
+        } else if (sortBy === 'unit') {
+            items.sort((a, b) => {
+                const diff = parseUnitValue(a.unit) - parseUnitValue(b.unit);
+                return diff !== 0 ? diff : (a.word || '').localeCompare(b.word || '');
+            });
+        } else {
+            items.sort((a, b) => {
+                const diff = (b.count || 1) - (a.count || 1);
+                return diff !== 0 ? diff : (b.lastWrong || 0) - (a.lastWrong || 0);
+            });
+        }
+        return items;
+    }
+
+    function renderMistakeBook() {
+        populateMistakeUnitFilter();
+        renderMistakeList();
+    }
+
+    function renderMistakeList() {
+        const allItems = Object.values(wrongNotebook);
+        const items = getFilteredMistakeItems();
+        const stats = document.getElementById('mistakeStats');
+        const totalWrongHits = allItems.reduce((sum, w) => sum + (w.count || 1), 0);
+
+        stats.innerHTML = `
+            <div>收錄: <b style="color:var(--danger)">${allItems.length} 題</b></div>
+            <div>顯示: <b>${items.length} 題</b></div>
+            <div>累計答錯: <b>${totalWrongHits} 次</b></div>`;
+
+        document.getElementById('startMistakeBtn').disabled = items.length === 0;
+        document.getElementById('copyMistakeBtn').disabled = items.length === 0;
+        document.getElementById('toggleMaskBtn').disabled = allItems.length === 0;
+        document.getElementById('clearMistakeBtn').disabled = allItems.length === 0;
+        document.getElementById('toggleMaskBtn').innerText = hideMistakeTrans ? '顯示中文' : '遮蔽中文';
+
+        const listEl = document.getElementById('mistakeList');
+        if (allItems.length === 0) {
+            listEl.innerHTML = '<div class="mistake-empty">目前沒有錯題紀錄！<br>測驗時只要答錯，單字就會自動收錄到這裡。</div>';
+            return;
+        }
+        if (items.length === 0) {
+            listEl.innerHTML = '<div class="mistake-empty">找不到符合篩選條件的錯題。</div>';
+            return;
+        }
+
+        listEl.innerHTML = '';
+        items.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'mistake-card';
+
+            const top = document.createElement('div');
+            top.className = 'mistake-card-top';
+
+            const info = document.createElement('div');
+            info.style.flex = '1';
+            info.style.minWidth = '0';
+
+            const meta = document.createElement('div');
+            meta.className = 'mistake-meta';
+            meta.innerHTML = `<span class="unit-tag">${escapeHtml(item.unit)}</span><span class="wrong-count-tag">錯 ${item.count || 1} 次</span>`
+                + (item.lastWrong ? `<span class="mistake-time">${formatWrongTime(item.lastWrong)}</span>` : '');
+
+            const wordEl = document.createElement('div');
+            wordEl.className = 'mistake-word';
+            wordEl.textContent = item.word;
+
+            info.appendChild(meta);
+            info.appendChild(wordEl);
+
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'btn-remove-mistake';
+            removeBtn.textContent = '移出';
+            removeBtn.onclick = () => removeWrongWord(item.id, true);
+
+            top.appendChild(info);
+            top.appendChild(removeBtn);
+
+            const transEl = document.createElement('div');
+            transEl.className = hideMistakeTrans ? 'mistake-trans masked' : 'mistake-trans';
+            transEl.textContent = item.translation;
+            transEl.onclick = () => {
+                if (transEl.classList.contains('masked')) {
+                    transEl.classList.toggle('revealed');
+                }
+            };
+
+            const sentenceEl = document.createElement('p');
+            sentenceEl.className = 'mistake-sentence';
+            sentenceEl.innerHTML = highlightSentenceHtml(item.sentence || '', item.word || '');
+
+            card.appendChild(top);
+            card.appendChild(transEl);
+            card.appendChild(sentenceEl);
+            listEl.appendChild(card);
+        });
+    }
+
+    function toggleMistakeMask() {
+        hideMistakeTrans = !hideMistakeTrans;
+        renderMistakeList();
+    }
+
+    function fallbackCopyText(text, onDone) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+            const ok = document.execCommand('copy');
+            onDone(ok);
+        } catch (err) {
+            onDone(false);
+        }
+        document.body.removeChild(ta);
+    }
+
+    function copyMistakeList() {
+        const items = getFilteredMistakeItems();
+        if (items.length === 0) return;
+
+        const lines = [];
+        let prevUnit = null;
+        items.forEach(item => {
+            if (item.unit !== prevUnit) {
+                if (lines.length > 0) lines.push('');
+                lines.push(item.unit);
+                prevUnit = item.unit;
+            }
+            lines.push(`${item.word} ${item.translation}`);
+            if (item.sentence) lines.push(item.sentence);
+        });
+        const text = lines.join('\n');
+        const btn = document.getElementById('copyMistakeBtn');
+
+        const showResult = ok => {
+            btn.innerText = ok ? `✅ 已複製 ${items.length} 題` : '❌ 複製失敗';
+            setTimeout(() => { btn.innerText = '📋 複製清單'; }, 1800);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showResult(true)).catch(() => fallbackCopyText(text, showResult));
+        } else {
+            fallbackCopyText(text, showResult);
+        }
+    }
+
+    function clearMistakeBook() {
+        const btn = document.getElementById('clearMistakeBtn');
+        if (!btn.dataset.confirmed) {
+            btn.dataset.confirmed = 'true';
+            btn.innerText = '確定清空?';
+            mistakeClearTimer = setTimeout(() => {
+                delete btn.dataset.confirmed;
+                btn.innerText = '清空錯題';
+            }, 3000);
+            return;
+        }
+
+        clearTimeout(mistakeClearTimer);
+        delete btn.dataset.confirmed;
+        wrongNotebook = {};
+        saveWrongNotebook();
+        renderMistakeBook();
+        btn.innerText = '✅ 已清空';
+        mistakeResetMsgTimer = setTimeout(() => {
+            btn.innerText = '清空錯題';
+        }, 1800);
+    }
+
+    function startMistakeQuiz() {
+        const items = getFilteredMistakeItems();
+        if (items.length === 0) return;
+
+        currentMode = 'mistake';
+        quizSettings.count = parseInt(document.getElementById('optCount').value) || 4;
+        mistakeState = {
+            pendingWords: items.map(item => ({
+                id: item.id,
+                unit: item.unit,
+                word: item.word,
+                translation: item.translation,
+                sentence: item.sentence
+            })),
+            delayedWrong: [],
+            autoRemove: document.getElementById('mistakeAutoRemove').checked,
+            totalInitial: items.length,
+            doneCount: 0
+        };
+        document.getElementById('pauseQuizBtn').innerText = '結束錯題特訓並返回錯題本';
+        showSection('quizSection');
+        executeNext();
+    }
+
+    function getNextMistakeWord() {
+        if (!mistakeState) return null;
+        const readyIdx = mistakeState.delayedWrong.findIndex(item => item.wait <= 0);
+        if (readyIdx !== -1) {
+            return mistakeState.delayedWrong.splice(readyIdx, 1)[0].word;
+        }
+        if (mistakeState.pendingWords.length > 0) {
+            return mistakeState.pendingWords.shift();
+        }
+        if (mistakeState.delayedWrong.length > 0) {
+            return mistakeState.delayedWrong.shift().word;
+        }
+        return null;
+    }
+
+    function handleMistakeAnswer(isCorrect, wordObj) {
+        if (!mistakeState) return;
+        mistakeState.delayedWrong.forEach(item => { item.wait -= 1; });
+
+        if (!isCorrect) {
+            mistakeState.delayedWrong.push({ word: wordObj, wait: 1 });
+        } else {
+            mistakeState.doneCount++;
+            if (mistakeState.autoRemove) {
+                removeWrongWord(wordObj.id, false);
+            }
         }
     }
 
@@ -595,27 +1089,28 @@
 
         const startU = document.getElementById('startUnit').value;
         const endU = document.getElementById('endUnit').value;
-        const parseUnit = u => { const p = u.split('-'); return parseInt(p[0]) * 100 + parseInt(p[1]); };
-        const sVal = parseUnit(startU); const eVal = parseUnit(endU);
+        const sVal = parseUnitValue(startU); const eVal = parseUnitValue(endU);
 
         currentQuizPool = wordDatabase.filter(w => {
-            const val = parseUnit(w.unit); return val >= sVal && val <= eVal;
+            const val = parseUnitValue(w.unit); return val >= sVal && val <= eVal;
         });
 
         if (currentQuizPool.length < quizSettings.count) return alert(`單字量不足以產生 ${quizSettings.count} 個選項`);
 
-        if(isUnitMode) {
+        if (isUnitMode) {
             initUnitSession(startU, endU, currentMode);
         }
         
+        document.getElementById('pauseQuizBtn').innerText = '暫停測驗並返回設定';
         showSection('quizSection'); executeNext();
     }
 
     function resumeCasualSession() {
-        if(!casualState) return;
+        if (!casualState) return;
         currentMode = casualState.mode || 'casual';
         quizSettings.count = casualState.optCount;
-        currentQuizPool = wordDatabase; 
+        currentQuizPool = wordDatabase;
+        document.getElementById('pauseQuizBtn').innerText = '暫停測驗並返回設定';
         showSection('quizSection'); executeNext();
     }
 
@@ -761,9 +1256,8 @@
 
     // --- 單輪小節推進共用初始化（順順考 / 速度優先） ---
     function initUnitSession(startU, endU, mode) {
-        const parseUnit = u => { const p = u.split('-'); return parseInt(p[0]) * 100 + parseInt(p[1]); };
-        const sVal = parseUnit(startU); const eVal = parseUnit(endU);
-        const unitsInRange = [...new Set(wordDatabase.filter(w => { const val = parseUnit(w.unit); return val >= sVal && val <= eVal; }).map(w => w.unit))];
+        const sVal = parseUnitValue(startU); const eVal = parseUnitValue(endU);
+        const unitsInRange = [...new Set(wordDatabase.filter(w => { const val = parseUnitValue(w.unit); return val >= sVal && val <= eVal; }).map(w => w.unit))];
 
         casualState = {
             mode: mode,
@@ -797,7 +1291,7 @@
             if (!loadNextCasualUnit()) {
                 if (casualState.wrongPool.length > 0) {
                     casualState.isReviewPhase = true; casualState.reviewQueue = [...casualState.wrongPool];
-                    if(casualState.order === 'random') casualState.reviewQueue.sort(() => Math.random() - 0.5);
+                    if (casualState.order === 'random') casualState.reviewQueue.sort(() => Math.random() - 0.5);
                     casualState.wrongPool = []; return casualState.reviewQueue.shift();
                 } else return null;
             }
@@ -805,7 +1299,7 @@
         } else {
             if (casualState.pendingWords.length > 0) return casualState.pendingWords.shift();
             casualState.isReviewPhase = true; casualState.reviewQueue = [...casualState.wrongPool];
-            if(casualState.order === 'random') casualState.reviewQueue.sort(() => Math.random() - 0.5);
+            if (casualState.order === 'random') casualState.reviewQueue.sort(() => Math.random() - 0.5);
             casualState.wrongPool = []; return getNextCasualWord();
         }
     }
@@ -864,6 +1358,15 @@
                 alert("🎉 恭喜！選定範圍內的單字已全部答對兩次畢業！");
                 showSection('configSection'); return;
             }
+        } else if (currentMode === 'mistake') {
+            currentQuestion = getNextMistakeWord();
+            if (!currentQuestion) {
+                const msg = mistakeState && mistakeState.autoRemove
+                    ? "🎉 恭喜！本次錯題特訓已全部答對並移出錯題本！"
+                    : "🎉 恭喜！本次錯題特訓已完成一輪！";
+                alert(msg);
+                showSection('mistakeSection'); return;
+            }
         } else if (currentMode === 'speed') {
             currentQuestion = getNextSpeedWord();
             if (!currentQuestion) {
@@ -881,11 +1384,33 @@
         }
 
         document.getElementById('questionText').innerText = createBlankSentence(currentQuestion.sentence, currentQuestion.word);
-        let options = new Set([currentQuestion]);
-        const poolToUse = (currentMode === 'sm2' || currentMode === 'sm2_2x') ? currentQuizPool : wordDatabase;
-        while(options.size < quizSettings.count) { options.add(poolToUse[Math.floor(Math.random() * poolToUse.length)]); }
-        
-        const shuffled = Array.from(options).sort(() => Math.random() - 0.5);
+
+        let rawPool = (currentMode === 'sm2' || currentMode === 'sm2_2x') ? currentQuizPool : wordDatabase;
+        if (currentMode === 'mistake') {
+            rawPool = wordDatabase.length >= quizSettings.count
+                ? wordDatabase
+                : [...wordDatabase, ...Object.values(wrongNotebook)];
+        }
+
+        const usedIds = new Set([currentQuestion.id]);
+        const usedWords = new Set([(currentQuestion.word || '').trim().toLowerCase()]);
+        const candidates = [];
+        rawPool.forEach(w => {
+            if (!w || !w.id) return;
+            const wKey = (w.word || '').trim().toLowerCase();
+            if (!usedIds.has(w.id) && wKey && !usedWords.has(wKey)) {
+                usedIds.add(w.id);
+                usedWords.add(wKey);
+                candidates.push(w);
+            }
+        });
+        for (let i = candidates.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+        }
+        const needCount = Math.max(0, quizSettings.count - 1);
+        const shuffled = [currentQuestion, ...candidates.slice(0, needCount)].sort(() => Math.random() - 0.5);
+
         const container = document.getElementById('optionsContainer');
         const keyLabels = ['1 / A', '2 / B', '3 / C', '4 / D'];
         shuffled.forEach((opt, idx) => {
@@ -916,12 +1441,17 @@
             if (b.dataset.id === currentQuestion.id) b.classList.add('correct');
         });
         const isCorrect = selectedOpt.id === currentQuestion.id;
-        if (!isCorrect) selectedBtn.classList.add('wrong');
+        if (!isCorrect) {
+            selectedBtn.classList.add('wrong');
+            recordWrongWord(currentQuestion);
+        }
         
         if (currentMode === 'sm2') {
             handleSm2Answer(isCorrect, currentQuestion.id, elapsedSec, currentQuestion.sentence);
         } else if (currentMode === 'sm2_2x') {
             handleSm2TwoAnswer(isCorrect, currentQuestion.id, elapsedSec, currentQuestion.sentence);
+        } else if (currentMode === 'mistake') {
+            handleMistakeAnswer(isCorrect, currentQuestion);
         } else if (currentMode === 'speed') {
             handleSpeedAnswer(isCorrect, currentQuestion);
         } else {
@@ -976,28 +1506,46 @@
         return sentence.replace(new RegExp(safeWord, 'i'), '__________');
     }
 
+    function highlightSentenceHtml(sentence, word) {
+        const regex = buildMatchRegex(word);
+        if (sentence.match(regex)) {
+            let result = '';
+            let lastIndex = 0;
+            regex.lastIndex = 0;
+            let m;
+            while ((m = regex.exec(sentence)) !== null) {
+                result += escapeHtml(sentence.slice(lastIndex, m.index));
+                result += `<u><b>${escapeHtml(m[0])}</b></u>`;
+                lastIndex = m.index + m[0].length;
+                if (m[0].length === 0) regex.lastIndex++;
+            }
+            result += escapeHtml(sentence.slice(lastIndex));
+            return result;
+        }
+        const clean = word.trim();
+        if (clean.length >= 6 && !/\s/.test(clean)) {
+            const stem = clean.slice(0, -2).replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+            const stemRegex = new RegExp(`\\b${stem}[a-z]*\\b`, 'i');
+            const m = stemRegex.exec(sentence);
+            if (m) {
+                return escapeHtml(sentence.slice(0, m.index))
+                    + `<u><b>${escapeHtml(m[0])}</b></u>`
+                    + escapeHtml(sentence.slice(m.index + m[0].length));
+            }
+        }
+        return escapeHtml(sentence);
+    }
+
     function showFeedback(isCorrect, allOptions) {
         const box = document.getElementById('feedbackBox');
         box.className = 'feedback show ' + (isCorrect ? 'correct' : 'wrong');
         document.getElementById('feedbackTitle').innerText = isCorrect ? '✔️ 答對了！' : '❌ 答錯了！正確答案是：';
         document.getElementById('fbWord').innerText = currentQuestion.word;
         document.getElementById('fbTranslation').innerText = `(${currentQuestion.translation})`;
-        
-        const regex = buildMatchRegex(currentQuestion.word);
-        let hlSentence = currentQuestion.sentence;
-        if (hlSentence.match(regex)) {
-            hlSentence = hlSentence.replace(regex, match => `<u><b>${match}</b></u>`);
-        } else {
-            const clean = currentQuestion.word.trim();
-            if (clean.length >= 6 && !/\s/.test(clean)) {
-                const stem = clean.slice(0, -2).replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
-                hlSentence = hlSentence.replace(new RegExp(`\\b${stem}[a-z]*\\b`, 'i'), match => `<u><b>${match}</b></u>`);
-            }
-        }
-        document.getElementById('fbSentence').innerHTML = hlSentence;
+        document.getElementById('fbSentence').innerHTML = highlightSentenceHtml(currentQuestion.sentence, currentQuestion.word);
 
         const otherOpts = allOptions.filter(o => o.id !== currentQuestion.id);
-        document.getElementById('fbOtherOptions').innerHTML = `<b>💡 選項解析</b><br>` + otherOpts.map(o => `• <b>${o.word}</b> : ${o.translation}`).join('<br>');
+        document.getElementById('fbOtherOptions').innerHTML = `<b>💡 選項解析</b><br>` + otherOpts.map(o => `• <b>${escapeHtml(o.word)}</b> : ${escapeHtml(o.translation)}`).join('<br>');
         document.getElementById('nextBtn').focus();
     }
 
@@ -1024,6 +1572,12 @@
                 <div>🎯 <b>兩次畢業</b></div>
                 <div>已畢業: <b style="color:var(--success)">${graduated} / ${currentQuizPool.length}</b></div>
                 <div>剩餘: <b style="color:var(--warning)">${leftCount} 題</b></div>`;
+        } else if (currentMode === 'mistake') {
+            const delayedCount = (mistakeState && mistakeState.delayedWrong) ? mistakeState.delayedWrong.length : 0;
+            box.innerHTML = `
+                <div>📕 <b>錯題特訓</b></div>
+                <div>完成: <b style="color:var(--success)">${mistakeState.doneCount} / ${mistakeState.totalInitial}</b></div>
+                <div>待重考: <b style="color:var(--danger)">${delayedCount}</b></div>`;
         } else if (currentMode === 'speed') {
             const delayedCount = (casualState.delayedWrong || []).length;
             const leftCount = casualState.pendingWords.length + delayedCount;
