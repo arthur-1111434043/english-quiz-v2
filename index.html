@@ -92,11 +92,36 @@
             background-color: var(--bg-color); color: var(--text-main);
             border: 2px solid var(--border-color); text-align: left; padding: 16px; font-size: 18px;
             border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            display: flex; align-items: center; gap: 12px;
         }
         .option-btn:hover:not(:disabled) { border-color: var(--primary); background-color: var(--border-color); }
         .option-btn:disabled { cursor: not-allowed; opacity: 0.8; transform: none; }
         .option-btn.correct { background-color: var(--success); color: #fff; border-color: var(--success); }
         .option-btn.wrong { background-color: var(--danger); color: #fff; border-color: var(--danger); }
+
+        .opt-key {
+            display: none;
+            font-size: 12px; font-weight: 700;
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 2px 7px;
+            white-space: nowrap;
+            justify-content: center;
+            flex-shrink: 0;
+            background: var(--container-bg);
+        }
+        .option-btn.correct .opt-key,
+        .option-btn.wrong .opt-key {
+            color: #fff;
+            border-color: rgba(255, 255, 255, 0.55);
+            background: rgba(255, 255, 255, 0.15);
+        }
+        .kbd-next-hint { display: none; font-size: 14px; font-weight: 500; opacity: 0.85; }
+        @media (min-width: 700px) and (hover: hover) {
+            .opt-key { display: inline-flex; }
+            .kbd-next-hint { display: inline; }
+        }
 
         .feedback { margin-top: 25px; padding: 20px; border-radius: 12px; display: none; }
         .feedback.show { display: block; animation: slideDown 0.3s ease; }
@@ -208,7 +233,7 @@
             <p id="fbSentence">完整例句</p>
             <hr style="border: 1px solid var(--border-color); margin: 15px 0;">
             <p style="font-size: 14px; color: var(--text-muted);" id="fbOtherOptions">其他選項解釋</p>
-            <button class="btn-primary" style="margin-top: 15px;" id="nextBtn" onclick="nextQuestion()">下一題 (Enter)</button>
+            <button class="btn-primary" style="margin-top: 15px;" id="nextBtn" onclick="nextQuestion()">下一題<span class="kbd-next-hint"> (Enter / ← →)</span></button>
         </div>
         
         <button class="btn-theme" style="margin-top: 30px; width: 100%;" onclick="showSection('configSection')">暫停測驗並返回設定</button>
@@ -825,6 +850,9 @@
 
     // --- 共用執行邏輯 ---
     function executeNext() {
+        if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
         document.getElementById('feedbackBox').classList.remove('show');
         document.getElementById('optionsContainer').innerHTML = '';
 
@@ -859,11 +887,18 @@
         
         const shuffled = Array.from(options).sort(() => Math.random() - 0.5);
         const container = document.getElementById('optionsContainer');
-        shuffled.forEach(opt => {
+        const keyLabels = ['1 / A', '2 / B', '3 / C', '4 / D'];
+        shuffled.forEach((opt, idx) => {
             const btn = document.createElement('button');
             btn.className = 'option-btn';
             btn.dataset.id = opt.id;
-            btn.innerText = opt.word.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+            const keySpan = document.createElement('span');
+            keySpan.className = 'opt-key';
+            keySpan.textContent = keyLabels[idx] || String(idx + 1);
+            const textSpan = document.createElement('span');
+            textSpan.textContent = opt.word.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+            btn.appendChild(keySpan);
+            btn.appendChild(textSpan);
             btn.onclick = () => processUserAnswer(opt, shuffled, btn);
             container.appendChild(btn);
         });
@@ -1008,10 +1043,51 @@
     }
 
     function nextQuestion() { executeNext(); }
-    document.addEventListener('keypress', e => {
-        if (e.key === 'Enter') {
-            const fBox = document.getElementById('feedbackBox');
-            if (fBox.classList.contains('show')) nextQuestion();
+
+    document.addEventListener('keydown', e => {
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        const quizSection = document.getElementById('quizSection');
+        if (!quizSection || !quizSection.classList.contains('active')) return;
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+
+        const fBox = document.getElementById('feedbackBox');
+        const isFeedbackShown = fBox.classList.contains('show');
+
+        if (isFeedbackShown) {
+            if (e.key === 'Enter' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                e.preventDefault();
+                nextQuestion();
+            }
+            return;
+        }
+
+        if (e.shiftKey && !/^[A-D]$/.test(e.key)) return;
+
+        const keyToIndex = {
+            '1': 0, 'a': 0,
+            '2': 1, 'b': 1,
+            '3': 2, 'c': 2,
+            '4': 3, 'd': 3
+        };
+        const codeToIndex = {
+            'Digit1': 0, 'Numpad1': 0, 'KeyA': 0,
+            'Digit2': 1, 'Numpad2': 1, 'KeyB': 1,
+            'Digit3': 2, 'Numpad3': 2, 'KeyC': 2,
+            'Digit4': 3, 'Numpad4': 3, 'KeyD': 3
+        };
+
+        const lowerKey = e.key.toLowerCase();
+        const idx = Object.prototype.hasOwnProperty.call(keyToIndex, lowerKey)
+            ? keyToIndex[lowerKey]
+            : (Object.prototype.hasOwnProperty.call(codeToIndex, e.code) ? codeToIndex[e.code] : -1);
+
+        if (idx === -1) return;
+
+        const buttons = document.querySelectorAll('#optionsContainer .option-btn');
+        if (idx >= 0 && idx < buttons.length && !buttons[idx].disabled) {
+            e.preventDefault();
+            buttons[idx].click();
         }
     });
 
