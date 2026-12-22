@@ -375,50 +375,65 @@
 
     // 完整不規則動詞表
     const irregularMap = {
-        'arise': ['arose', 'arisen'], 'awake': ['awoke', 'awoken'],
+        'abide': ['abode'], 'arise': ['arose', 'arisen'], 'awake': ['awoke', 'awoken'],
         'be': ['am', 'is', 'are', 'was', 'were', 'been', 'being'],
         'bear': ['bore', 'born', 'borne'], 'beat': ['beaten'], 'become': ['became'],
-        'begin': ['began', 'begun'], 'bend': ['bent'], 'bet': ['betted'],
+        'befall': ['befell', 'befallen'], 'begin': ['began', 'begun'], 'behold': ['beheld'],
+        'bend': ['bent'], 'bet': ['betted'], 'bid': ['bade', 'bidden'],
         'bind': ['bound'], 'bite': ['bit', 'bitten'], 'bleed': ['bled'],
         'blow': ['blew', 'blown'], 'break': ['broke', 'broken'], 'breed': ['bred'],
         'bring': ['brought'], 'build': ['built'], 'burn': ['burnt'], 'buy': ['bought'],
-        'catch': ['caught'], 'choose': ['chose', 'chosen'], 'cling': ['clung'],
-        'come': ['came'], 'creep': ['crept'], 'deal': ['dealt'], 'dig': ['dug'],
+        'catch': ['caught'], 'chide': ['chid', 'chidden'], 'choose': ['chose', 'chosen'],
+        'cling': ['clung'], 'clothe': ['clad'], 'come': ['came'], 'creep': ['crept'],
+        'deal': ['dealt'], 'dig': ['dug'], 'dive': ['dove'],
         'do': ['did', 'done', 'does'], 'draw': ['drew', 'drawn'], 'dream': ['dreamt'],
-        'drink': ['drank', 'drunk'], 'drive': ['drove', 'driven'], 'eat': ['ate', 'eaten'],
-        'fall': ['fell', 'fallen'], 'feed': ['fed'], 'feel': ['felt'], 'fight': ['fought'],
-        'find': ['found'], 'flee': ['fled'], 'fling': ['flung'], 'fly': ['flew', 'flown'],
-        'forbid': ['forbade', 'forbidden'], 'forget': ['forgot', 'forgotten'],
-        'forgive': ['forgave', 'forgiven'], 'freeze': ['froze', 'frozen'],
-        'get': ['got', 'gotten'], 'give': ['gave', 'given'], 'go': ['went', 'gone', 'goes'],
-        'grind': ['ground'], 'grow': ['grew', 'grown'], 'hang': ['hung'],
-        'have': ['had', 'has'], 'hear': ['heard'], 'hide': ['hid', 'hidden'],
-        'hold': ['held'], 'keep': ['kept'], 'kneel': ['knelt'], 'know': ['knew', 'known'],
-        'lay': ['laid'], 'lead': ['led'], 'lean': ['leant'], 'leap': ['leapt'],
-        'learn': ['learnt'], 'leave': ['left'], 'lend': ['lent'],
+        'drink': ['drank', 'drunk'], 'drive': ['drove', 'driven'], 'dwell': ['dwelt'],
+        'eat': ['ate', 'eaten'], 'fall': ['fell', 'fallen'], 'feed': ['fed'],
+        'feel': ['felt'], 'fight': ['fought'], 'find': ['found'], 'flee': ['fled'],
+        'fling': ['flung'], 'fly': ['flew', 'flown'],
+        'forbid': ['forbad', 'forbade', 'forbidden'], 'forget': ['forgot', 'forgotten'],
+        'forgive': ['forgave', 'forgiven'], 'forsake': ['forsook', 'forsaken'],
+        'freeze': ['froze', 'frozen'], 'get': ['got', 'gotten'], 'give': ['gave', 'given'],
+        'go': ['went', 'gone', 'goes'], 'grind': ['ground'], 'grow': ['grew', 'grown'],
+        'hang': ['hung'], 'have': ['had', 'has'], 'hear': ['heard'], 'hew': ['hewn'],
+        'hide': ['hid', 'hidden'], 'hold': ['held'], 'keep': ['kept'], 'kneel': ['knelt'],
+        'know': ['knew', 'known'], 'lay': ['laid'], 'lead': ['led'], 'lean': ['leant'],
+        'leap': ['leapt'], 'learn': ['learnt'], 'leave': ['left'], 'lend': ['lent'],
         'lie': ['lay', 'lain', 'lying'], 'light': ['lit'], 'lose': ['lost'],
-        'make': ['made'], 'mean': ['meant'], 'meet': ['met'], 'mistake': ['mistook', 'mistaken'],
-        'overcome': ['overcame'], 'pay': ['paid'], 'prove': ['proven'],
-        'ride': ['rode', 'ridden'], 'ring': ['rang', 'rung'], 'rise': ['rose', 'risen'],
-        'run': ['ran'], 'say': ['said'], 'see': ['saw', 'seen'], 'seek': ['sought'],
+        'make': ['made'], 'mean': ['meant'], 'meet': ['met'],
+        'mistake': ['mistook', 'mistaken'], 'misunderstand': ['misunderstood'],
+        'mow': ['mown'], 'overcome': ['overcame'], 'partake': ['partook', 'partaken'],
+        'pay': ['paid'], 'plead': ['pled'], 'prove': ['proven'], 'ride': ['rode', 'ridden'],
+        'ring': ['rang', 'rung'], 'rise': ['rose', 'risen'], 'run': ['ran'],
+        'saw': ['sawn'], 'say': ['said'], 'see': ['saw', 'seen'], 'seek': ['sought'],
         'sell': ['sold'], 'send': ['sent'], 'sew': ['sewn'], 'shake': ['shook', 'shaken'],
-        'shine': ['shone'], 'shoot': ['shot'], 'show': ['shown'], 'shrink': ['shrank', 'shrunk'],
+        'shave': ['shaven'], 'shear': ['shorn'], 'shine': ['shone'], 'shoe': ['shod'],
+        'shoot': ['shot'], 'show': ['shown'], 'shrink': ['shrank', 'shrunk'],
         'sing': ['sang', 'sung'], 'sink': ['sank', 'sunk'], 'sit': ['sat'],
-        'sleep': ['slept'], 'slide': ['slid'], 'sling': ['slung'], 'smell': ['smelt'],
-        'sow': ['sown'], 'speak': ['spoke', 'spoken'], 'spell': ['spelt'],
-        'spend': ['spent'], 'spill': ['spilt'], 'spin': ['spun'], 'spit': ['spat'],
-        'spoil': ['spoilt'], 'spring': ['sprang', 'sprung'], 'stand': ['stood'],
-        'steal': ['stole', 'stolen'], 'stick': ['stuck'], 'sting': ['stung'],
-        'stink': ['stank', 'stunk'], 'strike': ['struck', 'stricken'],
-        'swear': ['swore', 'sworn'], 'sweep': ['swept'], 'swell': ['swollen'],
-        'swim': ['swam', 'swum'], 'swing': ['swung'], 'take': ['took', 'taken'],
-        'teach': ['taught'], 'tear': ['tore', 'torn'], 'tell': ['told'],
-        'think': ['thought'], 'throw': ['threw', 'thrown'], 'tread': ['trod', 'trodden'],
+        'slay': ['slew', 'slain'], 'sleep': ['slept'], 'slide': ['slid'], 'sling': ['slung'],
+        'slink': ['slunk'], 'smell': ['smelt'], 'smite': ['smote', 'smitten'],
+        'sneak': ['snuck'], 'sow': ['sown'], 'speak': ['spoke', 'spoken'],
+        'speed': ['sped'], 'spell': ['spelt'], 'spend': ['spent'], 'spill': ['spilt'],
+        'spin': ['spun'], 'spit': ['spat'], 'spoil': ['spoilt'], 'spring': ['sprang', 'sprung'],
+        'stand': ['stood'], 'steal': ['stole', 'stolen'], 'stick': ['stuck'],
+        'sting': ['stung'], 'stink': ['stank', 'stunk'], 'strew': ['strewn'],
+        'stride': ['strode', 'stridden'], 'strike': ['struck', 'stricken'],
+        'string': ['strung'], 'strive': ['strove', 'striven'], 'swear': ['swore', 'sworn'],
+        'sweep': ['swept'], 'swell': ['swollen'], 'swim': ['swam', 'swum'], 'swing': ['swung'],
+        'take': ['took', 'taken'], 'teach': ['taught'], 'tear': ['tore', 'torn'],
+        'tell': ['told'], 'think': ['thought'], 'thrive': ['throve', 'thriven'],
+        'throw': ['threw', 'thrown'], 'tread': ['trod', 'trodden'],
         'understand': ['understood'], 'wake': ['woke', 'woken'], 'wear': ['wore', 'worn'],
         'weave': ['wove', 'woven'], 'weep': ['wept'], 'win': ['won'],
         'wind': ['wound'], 'withdraw': ['withdrew', 'withdrawn'], 'wring': ['wrung'],
         'write': ['wrote', 'written']
     };
+
+    // 常見動詞字首（供帶字首不規則動詞自動推導變化形，如 mis+understand → misunderstood）
+    const irregularPrefixes = [
+        'mis', 'un', 're', 'over', 'under', 'out', 'fore', 'for',
+        'pre', 'dis', 'up', 'with', 'in', 'back'
+    ];
 
     function parseUnitValue(u) {
         const p = String(u || '').split('-').map(Number);
@@ -575,7 +590,7 @@
                 return { word, translation };
             }
         }
-        const fallback = line.match(/^([a-zA-Z][a-zA-Z0-9\-\.\'\/]*)\s*((?:[\(\[（【][^)\]）】]*[\u4E00-\u9FFF]|[\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]).*)$/);
+        const fallback = line.match(/^([a-zA-Z][a-zA-Z0-9\-\.\'\/]*)\s*((?:[\(\[（【][^)\]）】]*[\u4E00-\u9FFF]|[\u4E00-\u9FFF\u3000-\u303F\uFF00-\\uFFEF]).*)$/);
         if (fallback) {
             return { word: fallback[1].trim(), translation: fallback[2].trim() };
         }
@@ -1465,11 +1480,29 @@
         const w = singleWord.toLowerCase();
         const safe = w.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
         const forms = [safe + '[a-z]*'];
-        if (irregularMap[w]) {
-            irregularMap[w].forEach(v => forms.push(v.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')));
+        const addForms = list => {
+            list.forEach(v => forms.push(v.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')));
+        };
+
+        if (Object.prototype.hasOwnProperty.call(irregularMap, w)) {
+            addForms(irregularMap[w]);
+        } else {
+            for (const prefix of irregularPrefixes) {
+                if (w.startsWith(prefix)) {
+                    const base = w.slice(prefix.length);
+                    if (base.length >= 2 && base !== 'be' && Object.prototype.hasOwnProperty.call(irregularMap, base)) {
+                        addForms(irregularMap[base].map(v => prefix + v));
+                        break;
+                    }
+                }
+            }
         }
+
         if (w.endsWith('y') && w.length > 2) {
             forms.push(safe.slice(0, -1) + '(?:y|ied|ies|ying)[a-z]*');
+        }
+        if (w.endsWith('ie') && w.length > 2) {
+            forms.push(safe.slice(0, -2) + 'ying');
         }
         if (w.endsWith('e') && w.length > 2) {
             forms.push(safe.slice(0, -1) + '(?:e|ed|ing|es)[a-z]*');
