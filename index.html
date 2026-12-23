@@ -590,7 +590,7 @@
                 return { word, translation };
             }
         }
-        const fallback = line.match(/^([a-zA-Z][a-zA-Z0-9\-\.\'\/]*)\s*((?:[\(\[（【][^)\]）】]*[\u4E00-\u9FFF]|[\u4E00-\u9FFF\u3000-\u303F\uFF00-\\uFFEF]).*)$/);
+        const fallback = line.match(/^([a-zA-Z][a-zA-Z0-9\-\.\'\/]*)\s*((?:[\(\[（【][^)\]）】]*[\u4E00-\u9FFF]|[\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]).*)$/);
         if (fallback) {
             return { word: fallback[1].trim(), translation: fallback[2].trim() };
         }
